@@ -8,6 +8,7 @@ import { SocketService } from '../../core/services/socket.service';
 import { AudioService } from '../../shared/components/audio-chime/audio.service';
 import { GeolocationService, ShouldIGoResult } from '../../core/services/geolocation.service';
 import { OrganisationService } from '../../core/services/organisation.service';
+import { PushService } from '../../core/services/push.service';
 import { Ticket } from '../../core/models/ticket.model';
 import { QrDisplayModalComponent } from '../../shared/components/qr-display-modal/qr-display-modal.component';
 
@@ -175,12 +176,30 @@ import { QrDisplayModalComponent } from '../../shared/components/qr-display-moda
               </button>
 
               <button
+                *ngIf="ticket()?.status === 'WAITING'"
+                (click)="handleEnablePush()"
+                [disabled]="pushService.state() === 'subscribing' || pushService.state() === 'enabled'"
+                [ngClass]="pushService.state() === 'enabled'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'"
+                class="flex-1 py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all disabled:opacity-80">
+                <span *ngIf="pushService.state() === 'idle'">🔔 Enable Turn Alerts (Even if Closed)</span>
+                <span *ngIf="pushService.state() === 'subscribing'">Enabling Alerts...</span>
+                <span *ngIf="pushService.state() === 'enabled'">✅ Background Alerts Active</span>
+                <span *ngIf="pushService.state() === 'denied'">🔕 Blocked in Browser</span>
+                <span *ngIf="pushService.state() === 'unsupported'">⚠️ Alerts Need HTTPS</span>
+              </button>
+
+              <button
                 *ngIf="['WAITING', 'CALLED'].includes(ticket()?.status || '')"
                 (click)="handleCancelTicket()"
                 class="py-3 px-4 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs transition-colors">
                 Cancel Token
               </button>
             </div>
+            <p *ngIf="pushService.errorMessage()" class="relative z-10 mt-2 text-[11px] text-rose-500 font-medium">
+              {{ pushService.errorMessage() }}
+            </p>
           </div>
 
           <!-- Integrated "Should I Go Now?" Advisor Widget -->
@@ -291,6 +310,7 @@ export class TicketDashboardComponent implements OnInit, OnDestroy {
   audioService = inject(AudioService);
   geoService = inject(GeolocationService);
   orgService = inject(OrganisationService);
+  pushService = inject(PushService);
 
   ticket = signal<Ticket | null>(null);
   showQrSlip = signal<boolean>(false);
@@ -417,6 +437,14 @@ export class TicketDashboardComponent implements OnInit, OnDestroy {
       return `${window.location.protocol}//${host}${port}/ticket/${id}`;
     }
     return `/ticket/${id}`;
+  }
+
+  handleEnablePush() {
+    const t = this.ticket();
+    const id = t?._id || (t as any)?.id;
+    if (id) {
+      this.pushService.enableForTicket(id);
+    }
   }
 
   handleCancelTicket() {

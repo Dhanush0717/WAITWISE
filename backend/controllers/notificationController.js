@@ -1,4 +1,6 @@
 const Notification = require('../models/Notification');
+const Ticket = require('../models/Ticket');
+const { getVapidPublicKey } = require('../utils/pushService');
 
 // @desc    Get user or guest notifications
 // @route   GET /api/notifications?guestToken=xxx
@@ -75,8 +77,55 @@ const markAllAsRead = async (req, res, next) => {
   }
 };
 
+// @desc    Get VAPID public key for browser Web Push subscription
+// @route   GET /api/notifications/vapid-public-key
+// @access  Public
+const getVapidKey = (req, res) => {
+  res.status(200).json({
+    success: true,
+    publicKey: getVapidPublicKey(),
+  });
+};
+
+// @desc    Save browser PushSubscription onto a Ticket for turn alerts
+// @route   POST /api/notifications/subscribe
+// @access  Public
+const subscribePush = async (req, res, next) => {
+  try {
+    const { ticketId, subscription } = req.body;
+    if (!ticketId || !subscription || !subscription.endpoint) {
+      return res.status(400).json({
+        success: false,
+        message: 'ticketId and valid push subscription are required',
+      });
+    }
+
+    const ticket = await Ticket.findByIdAndUpdate(
+      ticketId,
+      { pushSubscription: subscription },
+      { new: true }
+    );
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: 'Ticket not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Turn alerts enabled for this ticket',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  getVapidKey,
+  subscribePush,
 };

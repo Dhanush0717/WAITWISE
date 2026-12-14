@@ -82,6 +82,10 @@ const ticketSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    pushSubscription: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     assignedCounter: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Counter',

@@ -4,6 +4,7 @@ const Service = require('../models/Service');
 const Notification = require('../models/Notification');
 const { emitToService, emitToTicket, emitToUser, emitToAdmin } = require('../sockets/socketHandler');
 const { logAction } = require('../utils/auditLogger');
+const { sendPushNotification } = require('../utils/pushService');
 
 // @desc    Get staff assigned counter, service, and live queue lists
 // @route   GET /api/staff/my-station
@@ -165,6 +166,16 @@ const callNext = async (req, res, next) => {
       counterNumber: counter.counterNumber,
       calledAt: ticket.calledAt,
     });
+
+    // Send Web Push alert if visitor subscribed (works even when browser tab is closed)
+    if (ticket.pushSubscription) {
+      sendPushNotification(ticket.pushSubscription, {
+        title: `Your Turn! Token ${ticket.ticketNumber}`,
+        body: `Please proceed immediately to ${counter.name}.`,
+        url: `/ticket/${ticket._id}`,
+        ticketNumber: ticket.ticketNumber,
+      });
+    }
 
     // Notify all clients subscribed to this service
     emitToService(serviceId, 'tokenCalled', {
@@ -377,6 +388,14 @@ const skipTicket = async (req, res, next) => {
       status: 'SKIPPED',
       reason,
     });
+
+    if (ticket.pushSubscription) {
+      sendPushNotification(ticket.pushSubscription, {
+        title: `Token ${ticket.ticketNumber} Skipped`,
+        body: reason || 'Please contact the service desk for assistance.',
+        url: `/ticket/${ticket._id}`,
+      });
+    }
 
     await logAction({
       actorId: req.user._id,
