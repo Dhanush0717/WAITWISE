@@ -4,6 +4,8 @@ const Service = require('../models/Service');
 const Counter = require('../models/Counter');
 const User = require('../models/User');
 const Ticket = require('../models/Ticket');
+const QueueSession = require('../models/QueueSession');
+const Notification = require('../models/Notification');
 const jwt = require('jsonwebtoken');
 const { logAction } = require('../utils/auditLogger');
 
@@ -424,12 +426,58 @@ const listBranches = async (req, res, next) => {
   }
 };
 
+// @desc    Delete an organisation and all associated data (Super Admin only)
+// @route   DELETE /api/organisations/:id
+// @access  Private (Super Admin)
+const deleteOrganisation = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const organisation = await Organisation.findById(id);
+    if (!organisation) {
+      return res.status(404).json({ success: false, message: 'Organisation not found' });
+    }
+
+    const services = await Service.find({ organisationId: id }).select('_id');
+    const serviceIds = services.map((s) => s._id);
+
+    await Promise.all([
+      Ticket.deleteMany({ $or: [{ organisationId: id }, { serviceId: { $in: serviceIds } }] }),
+      QueueSession.deleteMany({ $or: [{ organisationId: id }, { serviceId: { $in: serviceIds } }] }),
+      Counter.deleteMany({ $or: [{ organisationId: id }, { serviceId: { $in: serviceIds } }] }),
+      Service.deleteMany({ organisationId: id }),
+      Branch.deleteMany({ organisationId: id }),
+      Notification.deleteMany({ organisationId: id }),
+      User.deleteMany({ organisationId: id, role: { $ne: 'super_admin' } }),
+    ]);
+
+    await Organisation.findByIdAndDelete(id);
+
+    await logAction({
+      actorId: req.user._id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      action: 'ORGANISATION_DELETED',
+      resourceType: 'Organisation',
+      resourceId: id,
+      metadata: { name: organisation.name, deletedServices: serviceIds.length },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Organisation "${organisation.name}" and its ${serviceIds.length} service(s) deleted.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createOrganisation,
   registerOrganisation,
   listOrganisations,
   getOrganisation,
   updateOrganisation,
+  deleteOrganisation,
   createBranch,
   listBranches,
 };

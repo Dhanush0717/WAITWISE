@@ -6,6 +6,7 @@ const {
   listOrganisations,
   getOrganisation,
   updateOrganisation,
+  deleteOrganisation,
   createBranch,
   listBranches,
 } = require('../controllers/organisationController');
@@ -17,6 +18,7 @@ router.get('/', listOrganisations);
 router.get('/:idOrSlug', getOrganisation);
 
 router.put('/:id', optionalAuth, updateOrganisation);
+router.delete('/:id', protect, authorize('super_admin'), deleteOrganisation);
 router.post('/:id/branches', optionalAuth, createBranch);
 router.get('/:id/branches', listBranches);
 

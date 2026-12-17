@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { OrganisationService } from '../../core/services/organisation.service';
 import { QueueService } from '../../core/services/queue.service';
 import { Service } from '../../core/models/service.model';
@@ -151,12 +152,50 @@ import { Service } from '../../core/models/service.model';
             </table>
           </div>
         </div>
+
+        <!-- Super Admin Only: Platform Organizations Management -->
+        <div
+          *ngIf="authService.userRole() === 'super_admin'"
+          class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                Super Admin Control
+              </span>
+              <h2 class="text-lg font-black text-slate-900 dark:text-white mt-1">Registered Organizations</h2>
+              <p class="text-xs text-slate-500">Remove unused demo organizations along with their services, counters, and queues</p>
+            </div>
+            <a routerLink="/onboarding" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+              + Add Organization
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div
+              *ngFor="let org of orgService.organisations()"
+              class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">{{ org.name }}</div>
+                <div class="text-xs text-slate-500 capitalize">
+                  {{ org.type }} &bull; {{ $any(org).stats?.services || 0 }} service(s)
+                </div>
+              </div>
+              <button
+                (click)="deleteOrg(org)"
+                [disabled]="orgService.organisations().length <= 1"
+                class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs disabled:opacity-40 whitespace-nowrap transition-colors">
+                Remove Org
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   `
 })
 export class OrganisationDashboardComponent implements OnInit {
   private api = inject(ApiService);
+  authService = inject(AuthService);
   orgService = inject(OrganisationService);
   queueService = inject(QueueService);
 
@@ -189,6 +228,24 @@ export class OrganisationDashboardComponent implements OnInit {
         if (data) this.stats.set(data);
       },
       error: () => {}
+    });
+  }
+
+  deleteOrg(org: any) {
+    const id = org._id || org.id;
+    if (!confirm(`Permanently delete "${org.name}" and ALL its services, counters, and tickets?`)) return;
+    this.api.delete(`/organisations/${id}`).subscribe({
+      next: () => {
+        this.orgService.loadOrganisations().subscribe((list) => {
+          if (list.length > 0 && this.orgService.currentOrganisation()?._id === id) {
+            this.orgService.setOrganisation(list[0]);
+          }
+          this.loadDashboardData();
+        });
+      },
+      error: (err) => {
+        alert(err.error?.message || 'Failed to delete organization.');
+      }
     });
   }
 }
