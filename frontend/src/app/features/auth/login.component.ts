@@ -139,7 +139,7 @@ export class LoginComponent {
         } else if (['org_admin', 'super_admin', 'branch_manager'].includes(res.user.role)) {
           this.router.navigate(['/dashboard']);
         } else {
-          this.router.navigate(['/services']);
+          this.router.navigate(['/my-queue']);
         }
       },
       error: (err) => {

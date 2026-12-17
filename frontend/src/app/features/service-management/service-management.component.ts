@@ -40,7 +40,8 @@ import { QrDisplayModalComponent } from '../../shared/components/qr-display-moda
         <div class="space-y-4">
           <div
             *ngFor="let svc of services()"
-            class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             
             <div class="flex items-center gap-4">
               <div class="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950 text-brand-600 flex items-center justify-center font-bold text-2xl">
@@ -102,10 +103,32 @@ import { QrDisplayModalComponent } from '../../shared/components/qr-display-moda
                   Close Desk
                 </button>
               </div>
+
+              <button
+                (click)="deleteService(svc)"
+                title="Delete Service"
+                class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs transition-colors">
+                Delete
+              </button>
             </div>
           </div>
+
+          <!-- Counters list with delete action -->
+          <div *ngIf="svc.counters && svc.counters.length > 0" class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase mr-1">Counters:</span>
+            <span *ngFor="let c of svc.counters" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>{{ c.name || ('Counter ' + c.counterNumber) }}</span>
+              <span class="text-[10px] uppercase text-slate-400">({{ c.status }})</span>
+              <button
+                (click)="deleteCounter(c)"
+                title="Delete Counter"
+                class="ml-1 text-rose-500 hover:text-rose-700 font-black leading-none">
+                &times;
+              </button>
+            </span>
+          </div>
+          </div>
         </div>
-      </div>
 
       <!-- Create Service Modal -->
       <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
@@ -248,6 +271,32 @@ export class ServiceManagementComponent implements OnInit {
       next: () => {
         alert(`Counter ${count} added and opened for ${svc.name}!`);
         this.loadServices();
+      }
+    });
+  }
+
+  deleteService(svc: Service) {
+    const id = svc._id || (svc as any).id;
+    if (!confirm(`Delete "${svc.name}" and all its counters permanently?`)) return;
+    this.api.delete(`/services/${id}`).subscribe({
+      next: () => {
+        this.services.update(list => list.filter(s => (s._id || (s as any).id) !== id));
+      },
+      error: (err) => {
+        alert(err.error?.message || 'Failed to delete service.');
+      }
+    });
+  }
+
+  deleteCounter(counter: any) {
+    const id = counter._id || counter.id;
+    if (!confirm(`Delete "${counter.name || 'this counter'}"?`)) return;
+    this.api.delete(`/counters/${id}`).subscribe({
+      next: () => {
+        this.loadServices();
+      },
+      error: (err) => {
+        alert(err.error?.message || 'Failed to delete counter.');
       }
     });
   }

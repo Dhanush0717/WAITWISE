@@ -24,6 +24,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/customer/services-catalog.component').then(m => m.ServicesCatalogComponent)
   },
   {
+    path: 'my-queue',
+    loadComponent: () => import('./features/customer/user-portal.component').then(m => m.UserPortalComponent)
+  },
+  {
     path: 'services/:id',
     loadComponent: () => import('./features/customer/service-detail.component').then(m => m.ServiceDetailComponent)
   },
@@ -51,10 +55,12 @@ export const routes: Routes = [
   },
   {
     path: 'service-management',
+    canActivate: [authGuard, roleGuard(['branch_manager', 'org_admin', 'super_admin'])],
     loadComponent: () => import('./features/service-management/service-management.component').then(m => m.ServiceManagementComponent)
   },
   {
     path: 'services-management',
+    canActivate: [authGuard, roleGuard(['branch_manager', 'org_admin', 'super_admin'])],
     loadComponent: () => import('./features/service-management/service-management.component').then(m => m.ServiceManagementComponent)
   },
   {

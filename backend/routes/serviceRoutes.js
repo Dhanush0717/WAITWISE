@@ -7,6 +7,7 @@ const {
   updateService,
   setServiceStatus,
   getServiceQR,
+  deleteService,
 } = require('../controllers/serviceController');
 const { protect, optionalAuth, authorize } = require('../middleware/authMiddleware');
 
@@ -17,5 +18,6 @@ router.get('/:id/qr', getServiceQR);
 router.post('/', optionalAuth, createService);
 router.put('/:id', optionalAuth, updateService);
 router.patch('/:id/status', optionalAuth, setServiceStatus);
+router.delete('/:id', protect, authorize('admin'), deleteService);
 
 module.exports = router;

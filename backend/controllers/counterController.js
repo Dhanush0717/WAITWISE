@@ -161,9 +161,41 @@ const toggleCounterStatus = async (req, res, next) => {
   }
 };
 
+// @desc    Delete a counter
+// @route   DELETE /api/counters/:id
+// @access  Private (Admin)
+const deleteCounter = async (req, res, next) => {
+  try {
+    const counter = await Counter.findById(req.params.id);
+    if (!counter) {
+      return res.status(404).json({ success: false, message: 'Counter not found' });
+    }
+
+    if (
+      req.user &&
+      req.user.role !== 'super_admin' &&
+      req.user.organisationId &&
+      counter.organisationId &&
+      String(counter.organisationId) !== String(req.user.organisationId)
+    ) {
+      return res.status(403).json({ success: false, message: 'Not authorized to delete this counter' });
+    }
+
+    await Counter.findByIdAndDelete(counter._id);
+
+    res.status(200).json({
+      success: true,
+      message: 'Counter deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   listCounters,
   createCounter,
   updateCounter,
   toggleCounterStatus,
+  deleteCounter,
 };

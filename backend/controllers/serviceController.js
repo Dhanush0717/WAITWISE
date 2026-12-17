@@ -309,6 +309,38 @@ const getServiceQR = async (req, res, next) => {
   }
 };
 
+// @desc    Delete a service and its counters
+// @route   DELETE /api/services/:id
+// @access  Private (Admin)
+const deleteService = async (req, res, next) => {
+  try {
+    const service = await Service.findById(req.params.id);
+    if (!service) {
+      return res.status(404).json({ success: false, message: 'Service not found' });
+    }
+
+    if (
+      req.user &&
+      req.user.role !== 'super_admin' &&
+      req.user.organisationId &&
+      service.organisationId &&
+      String(service.organisationId) !== String(req.user.organisationId)
+    ) {
+      return res.status(403).json({ success: false, message: 'Not authorized to delete this service' });
+    }
+
+    await Counter.deleteMany({ serviceId: service._id });
+    await Service.findByIdAndDelete(service._id);
+
+    res.status(200).json({
+      success: true,
+      message: 'Service and its counters deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   listServices,
   getServiceDetails,
@@ -316,4 +348,5 @@ module.exports = {
   updateService,
   setServiceStatus,
   getServiceQR,
+  deleteService,
 };
